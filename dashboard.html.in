@@ -1,0 +1,48 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Olist · Спрос и оценки</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f5f4;color:#16364a;font:15px "Segoe UI",sans-serif;font-variant-numeric:tabular-nums}main{max-width:1380px;margin:auto;padding:20px 3%}
+header{display:flex;align-items:center;justify-content:space-between}h1{font-size:clamp(23px,3vw,34px);letter-spacing:-.7px;margin:6px 0}h2{font-size:17px;margin:0 0 12px}
+p{margin:5px 0 14px;line-height:1.45;color:#49626b}button,select{font:inherit;cursor:pointer;border:none;color:inherit}button{background:#17364c;color:white;padding:10px 18px;border-radius:6px}
+#filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(168px,1fr));gap:9px}label{font-size:13px;font-weight:600}select{display:block;width:100%;margin-top:3px;background:white;padding:7px;border-radius:5px;border:1px solid #d5dfe0}
+.active{background:#d7f0e9;border-color:#008575}#summary{display:flex;flex-wrap:wrap;gap:12px 5%;background:#16364a;color:#dfeeed;padding:18px 22px;margin:16px 0;border-radius:9px}strong{font-size:26px;display:block;color:white}
+#charts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}article{background:white;border-radius:9px;padding:17px}article:first-child{grid-column:span 2}
+.row{width:100%;display:grid;grid-template-columns:minmax(75px,42%) 1fr 64px;gap:6px;padding:5px 0;background:none;color:inherit;align-items:center;font-size:13px;text-align:left}
+.row:hover,.col:hover{background:#e8f4ef}span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}i{height:11px;background:#008575;border-radius:2px;display:block}b{text-align:right}small{color:#59707a}
+.hist{height:196px;display:flex;align-items:stretch;gap:3px}.col{flex:1;background:none;color:#16364a;display:flex;flex-direction:column;justify-content:end;align-items:center;padding:0;min-width:0;font-size:11px}.col i{width:86%;margin:5px 0}.col span{writing-mode:vertical-rl;transform:rotate(180deg);height:45px}
+@media(max-width:900px){#charts{grid-template-columns:1fr 1fr}}@media(max-width:600px){#charts{display:block}article{margin-bottom:10px}.col b{display:none}#filters{grid-template-columns:1fr 1fr}}
+</style><main><header><h1>Olist / Спрос и оценки</h1><button id="reset">Сбросить</button></header>
+<p>Бразилия · январь 2017 — август 2018. Выберите условия или нажмите на столбец. Повторный щелчок снимает условие.</p>
+<div id="filters"></div><div id="summary" aria-live="polite"></div><div id="charts"></div>
+<p>Спрос включает все статусы. Чек в BRL рассчитан по доставленным заказам. Для доли низких оценок учитываются только заказы с отзывом. Категорию определяет самая дорогая позиция. Сегмент относится к покупателю за весь период. Погода известна для десяти регионов. Суммы по типам дней зависят от числа таких дней.</p></main>
+<script>
+const labels=__LABELS__, rows=__ROWS__;
+const names=['Месяц','Регион','Категория','Оплата','Срок','Время ответа','Осадки','Календарь','Сегмент','Оценка','Статус'];
+const el=id=>document.getElementById(id), num=(x,d=0)=>x.toLocaleString('ru-RU',{minimumFractionDigits:d,maximumFractionDigits:d});
+const inputs=names.map((n,j)=>{let l=document.createElement('label'),s=document.createElement('select');l.textContent=n;l.append(s);el('filters').append(l);s.add(new Option('Все',''));labels[j].forEach((w,i)=>s.add(new Option(w,i)));s.onchange=draw;return s});
+el('reset').onclick=()=>{inputs.forEach(s=>s.value='');draw()};
+function choose(j,i){let s=inputs[j];s.value=s.value==i.toString()?'':i;draw()}
+function draw(){
+let filters=[];inputs.forEach((s,j)=>{s.classList.toggle('active',s.value!=='');if(s.value!=='')filters.push([j,+s.value])});
+let a=rows.filter(r=>filters.every(([j,i])=>r[j]===i)),count=0,bad=0,total=0,n=0;
+for(let r of a){if(r[11]!=null){total+=r[11];n++}if(r[12]!=null){count++;bad+=r[12]}}
+el('summary').innerHTML=[['Заказы',num(a.length)],['Доставлено',num(n)],['Средний чек',n?num(total/n,2)+' BRL':'—'],['С оценкой',num(count)],['Оценки 1–2',count?num(100*bad/count,2)+' %':'—']].map(([t,v])=>'<div>'+t+'<strong>'+v+'</strong></div>').join('');
+let grid=el('charts');grid.replaceChildren();if(!a.length){grid.textContent='Таких заказов нет. Снимите одно из условий.';return}
+for(let j of [0,4,1,2,3,5,6,7,8,9,10]){
+let counts=labels[j].map((w,i)=>({w,i,v:0,b:0,n:0}));for(let r of a){let g=counts[r[j]];g.v++;if(r[12]!=null){g.b+=r[12];g.n++}}
+let rate=j===4||j===5, hist=j===0;
+let list=counts.filter(o=>o.v);if(!hist)list.sort((a,b)=>b.v-a.v);
+let box=document.createElement('article');grid.append(box);
+box.innerHTML='<h2>'+names[j]+' · '+(rate?'доля оценок 1–2':'заказы')+(list.length>7&&!hist?' · топ-7':'')+'</h2>';
+let root=document.createElement('div');box.append(root);if(hist)root.className='hist';
+for(let g of list.slice(0,hist?20:7)){
+let btn=document.createElement('button');btn.className=hist?'col':'row';btn.onclick=()=>choose(j,g.i);
+let value=rate?(g.n?num(100*g.b/g.n,1)+' %':'—'):num(g.v),size=rate?(g.n?100*g.b/g.n:0):100*g.v/Math.max(...list.map(o=>o.v));
+btn.title=g.w+' · '+num(g.v)+' заказов, с оценкой '+num(g.n)+', низких '+num(g.b);
+let bar='<i style="'+(hist?'height:'+1.22*size+'px':'width:'+size+'%')+';background:'+(rate?'#c65336':'#008575')+'"></i>';
+btn.innerHTML=hist?'<b>'+value+'</b>'+bar+'<span></span>':'<span></span>'+bar+'<b>'+value+'</b>';
+btn.querySelector('span').textContent=hist?g.w.slice(5)+'.'+g.w.slice(2,4):g.w;root.append(btn)}
+if(rate)box.insertAdjacentHTML('beforeend','<small>Наведите на строку, чтобы увидеть число оценок.</small>')
+}}
+draw()
+</script></html>
